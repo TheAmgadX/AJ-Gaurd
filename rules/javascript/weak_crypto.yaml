@@ -1,0 +1,31 @@
+id: JS-CRYPTO-001
+name: Weak Hash Algorithm or Insecure Math.random PRNG
+languages:
+  - javascript
+severity: Medium
+cwe_id: CWE-327
+owasp_2025: A04:2025 - Cryptographic Failures
+mode: query_only
+tree_sitter_query: |
+  (call_expression
+    function: (member_expression
+      property: (property_identifier) @_fn)
+    arguments: (arguments
+      (string) @_alg)
+    (#eq? @_fn "createHash")
+    (#match? @_alg "^['\"](md5|sha1)['\"]$")) @vuln
+
+  (call_expression
+    function: (member_expression
+      object: (identifier) @_obj
+      property: (property_identifier) @_fn2)
+    (#eq? @_obj "Math")
+    (#eq? @_fn2 "random")) @vuln
+description: >
+  MD5/SHA-1 hashes have known collision weaknesses (CWE-327/328), and Math.random()
+  is not cryptographically secure for tokens, keys, or session IDs.
+remediation: |
+  Use `crypto.createHash('sha256')` and `crypto.randomBytes()` / `crypto.randomUUID()`:
+  ```javascript
+  const token = crypto.randomBytes(32).toString("hex");
+  ```

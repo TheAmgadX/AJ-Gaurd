@@ -1,0 +1,77 @@
+- id: C-FMT-001
+  name: Format String Vulnerability (printf)
+  languages:
+    - c
+  severity: Critical
+  cwe_id: CWE-134
+  owasp_2025: A03:2025 - Injection
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (identifier) @_fn
+      (#eq? @_fn "printf")) @vuln
+  taint_spec:
+    sources:
+      - argv
+      - getenv
+      - fgets
+      - scanf
+      - recv
+      - read
+    propagators:
+      - strcpy
+      - strncpy
+      - strcat
+      - sprintf
+      - snprintf
+    sanitizers: []
+    sink_arg_indices:
+      - 0
+    safe_if_constant: true
+  description: >
+    Passing a user-controlled string as the format argument to printf allows
+    arbitrary memory reads (%x/%s) and writes (%n).
+  remediation: |
+    Always supply a constant format literal:
+    ```c
+    printf("%s", user_input);
+    ```
+
+- id: C-FMT-002
+  name: Format String Vulnerability (fprintf / syslog)
+  languages:
+    - c
+  severity: Critical
+  cwe_id: CWE-134
+  owasp_2025: A03:2025 - Injection
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (identifier) @_fn
+      (#match? @_fn "^(fprintf|syslog)$")) @vuln
+  taint_spec:
+    sources:
+      - argv
+      - getenv
+      - fgets
+      - scanf
+      - recv
+      - read
+    propagators:
+      - strcpy
+      - strncpy
+      - strcat
+      - sprintf
+      - snprintf
+    sanitizers: []
+    sink_arg_indices:
+      - 1
+    safe_if_constant: true
+  description: >
+    Passing a user-controlled string as the format argument to fprintf or syslog
+    allows arbitrary memory reads (%x/%s) and writes (%n).
+  remediation: |
+    Always supply a constant format literal as the format parameter:
+    ```c
+    fprintf(stderr, "%s", user_input);
+    ```

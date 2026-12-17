@@ -1,0 +1,30 @@
+id: PY-CRYPTO-001
+name: Weak Hash Algorithm or Non-Cryptographic PRNG
+languages:
+  - python
+severity: Medium
+cwe_id: CWE-327
+owasp_2025: A04:2025 - Cryptographic Failures
+mode: query_only
+tree_sitter_query: |
+  (call
+    function: (attribute
+      object: (identifier) @_mod
+      attribute: (identifier) @_fn)
+    (#eq? @_mod "hashlib")
+    (#match? @_fn "^(md5|sha1)$")) @vuln
+
+  (call
+    function: (attribute
+      object: (identifier) @_mod2
+      attribute: (identifier) @_fn2)
+    (#eq? @_mod2 "random")
+    (#match? @_fn2 "^(random|randint|choice)$")) @vuln
+description: >
+  MD5 and SHA-1 are vulnerable to collision attacks (CWE-327/328), and the standard
+  random module is predictable and unsafe for tokens or passwords.
+remediation: |
+  Use `hashlib.sha256()` for integrity checks and `secrets` for tokens:
+  ```python
+  token = secrets.token_urlsafe(32)
+  ```

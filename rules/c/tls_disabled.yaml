@@ -1,0 +1,32 @@
+id: C-TLS-001
+name: Disabled TLS Certificate Verification
+languages:
+  - c
+severity: High
+cwe_id: CWE-295
+owasp_2025: A02:2025 - Security Misconfiguration
+mode: query_only
+tree_sitter_query: |
+  (call_expression
+    function: (identifier) @_fn
+    arguments: (argument_list
+      (_)
+      (identifier) @_opt
+      (number_literal) @_val)
+    (#eq? @_fn "curl_easy_setopt")
+    (#eq? @_opt "CURLOPT_SSL_VERIFYPEER")
+    (#match? @_val "^0[lLuU]*$")) @vuln
+
+  (call_expression
+    function: (identifier) @_fn2
+    arguments: (argument_list
+      (_)
+      (identifier) @_mode
+      (_))
+    (#eq? @_fn2 "SSL_CTX_set_verify")
+    (#eq? @_mode "SSL_VERIFY_NONE")) @vuln
+description: >
+  Setting CURLOPT_SSL_VERIFYPEER to 0 or SSL_VERIFY_NONE disables TLS peer
+  certificate verification and allows MitM attacks.
+remediation: |
+  Enable peer verification (`CURLOPT_SSL_VERIFYPEER, 1L` / `SSL_VERIFY_PEER`).

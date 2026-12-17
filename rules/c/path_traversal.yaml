@@ -1,0 +1,36 @@
+id: C-PATH-001
+name: Path Traversal via Tainted File Path
+languages:
+  - c
+severity: High
+cwe_id: CWE-22
+owasp_2025: A01:2025 - Broken Access Control
+mode: taint
+tree_sitter_query: |
+  (call_expression
+    function: (identifier) @_fn
+    (#match? @_fn "^(fopen|open)$")) @vuln
+taint_spec:
+  sources:
+    - argv
+    - getenv
+    - fgets
+    - scanf
+    - recv
+  propagators:
+    - strcpy
+    - strcat
+    - sprintf
+    - snprintf
+  sanitizers:
+    - basename
+    - realpath
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Passing untrusted paths to fopen() or open() without canonicalization allows
+  directory traversal via ../ sequences.
+remediation: |
+  Canonicalize with `realpath()` or extract `basename()` and verify it starts
+  with the intended base directory before opening.

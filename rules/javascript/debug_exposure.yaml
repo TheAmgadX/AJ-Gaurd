@@ -1,0 +1,32 @@
+id: JS-DEBUG-001
+name: Permissive Wildcard CORS or Debug Stack Exposure
+languages:
+  - javascript
+severity: Medium
+cwe_id: CWE-489
+owasp_2025: A02:2025 - Security Misconfiguration
+mode: query_only
+tree_sitter_query: |
+  (pair
+    key: (property_identifier) @_k
+    value: (string) @_v
+    (#eq? @_k "origin")
+    (#match? @_v "^['\"]\\*['\"]$")) @vuln
+
+  (call_expression
+    function: (member_expression
+      property: (property_identifier) @_fn)
+    arguments: (arguments
+      (string) @_k2
+      (string) @_v2)
+    (#eq? @_fn "set")
+    (#match? @_k2 "^['\"]env['\"]$")
+    (#match? @_v2 "^['\"]development['\"]$")) @vuln
+description: >
+  Wildcard CORS origins or forced development environment mode expose internal
+  data and stack traces to untrusted origins (CWE-20 / CWE-489).
+remediation: |
+  Allowlist specific trusted origins and keep production mode active:
+  ```javascript
+  app.use(cors({ origin: ["https://app.example.com"] }));
+  ```

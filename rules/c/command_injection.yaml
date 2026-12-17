@@ -1,0 +1,39 @@
+id: C-CMDI-001
+name: OS Command Injection via system/popen
+languages:
+  - c
+severity: Critical
+cwe_id: CWE-78
+owasp_2025: A03:2025 - Injection
+mode: taint
+tree_sitter_query: |
+  (call_expression
+    function: (identifier) @_fn
+    (#match? @_fn "^(system|popen)$")) @vuln
+taint_spec:
+  sources:
+    - argv
+    - getenv
+    - fgets
+    - scanf
+    - recv
+    - read
+  propagators:
+    - strcpy
+    - strcat
+    - sprintf
+    - snprintf
+  sanitizers: []
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Passing tainted buffers to system() or popen() invokes /bin/sh and permits
+  arbitrary OS command injection.
+remediation: |
+  Avoid shell invocation; use `execve`/`execvp` with a fixed executable and
+  validated argument vector:
+  ```c
+  char *args[] = {"/bin/ls", "-l", safe_arg, NULL};
+  execvp(args[0], args);
+  ```

@@ -1,0 +1,34 @@
+id: PY-CODEINJ-001
+name: Code Injection or Unsafe Deserialization
+languages:
+  - python
+severity: Critical
+cwe_id: CWE-94
+owasp_2025: A03:2025 - Injection
+mode: query_only
+tree_sitter_query: |
+  (call
+    function: (identifier) @_fn
+    (#match? @_fn "^(eval|exec)$")) @vuln
+
+  (call
+    function: (attribute
+      object: (identifier) @_mod
+      attribute: (identifier) @_fn2)
+    (#eq? @_mod "pickle")
+    (#match? @_fn2 "^(loads|load)$")) @vuln
+
+  (call
+    function: (attribute
+      object: (identifier) @_mod2
+      attribute: (identifier) @_fn3)
+    (#eq? @_mod2 "yaml")
+    (#eq? @_fn3 "load")) @vuln
+description: >
+  eval/exec, pickle deserialization, and unsafe yaml.load() can execute arbitrary
+  attacker-controlled Python code (CWE-94 / CWE-502).
+remediation: |
+  Use `json.loads()`, `ast.literal_eval()`, or `yaml.safe_load()` instead:
+  ```python
+  data = yaml.safe_load(payload)
+  ```

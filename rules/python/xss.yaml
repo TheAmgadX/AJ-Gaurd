@@ -1,0 +1,41 @@
+id: PY-XSS-001
+name: Cross-Site Scripting (XSS) via Unescaped HTML Output
+languages:
+  - python
+severity: High
+cwe_id: CWE-79
+owasp_2025: A03:2025 - Injection
+mode: taint
+tree_sitter_query: |
+  (call
+    function: (identifier) @_fn
+    (#match? @_fn "^(Markup|mark_safe|render_template_string)$")) @vuln
+
+  (call
+    function: (attribute
+      attribute: (identifier) @_fn2)
+    (#match? @_fn2 "^(make_response|Markup|mark_safe|render_template_string)$")) @vuln
+taint_spec:
+  sources:
+    - request.args
+    - request.form
+    - request.json
+    - input(
+    - request
+  propagators:
+    - format
+  sanitizers:
+    - escape
+    - html.escape
+    - bleach.clean
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Rendering or marking tainted input as trusted HTML lets attackers inject
+  malicious JavaScript into victims' browsers.
+remediation: |
+  Escape untrusted input or pass variables to auto-escaped Jinja2 templates:
+  ```python
+  return render_template("profile.html", username=username)
+  ```

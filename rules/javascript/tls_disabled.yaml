@@ -1,0 +1,28 @@
+id: JS-TLS-001
+name: Disabled TLS Certificate Verification
+languages:
+  - javascript
+severity: High
+cwe_id: CWE-295
+owasp_2025: A02:2025 - Security Misconfiguration
+mode: query_only
+tree_sitter_query: |
+  (pair
+    key: (property_identifier) @_k
+    value: (false)) @vuln
+    (#eq? @_k "rejectUnauthorized")
+
+  (assignment_expression
+    left: (member_expression
+      property: (property_identifier) @_prop)
+    right: (string) @_val
+    (#eq? @_prop "NODE_TLS_REJECT_UNAUTHORIZED")
+    (#match? @_val "^['\"]0['\"]$")) @vuln
+description: >
+  Disabling TLS verification via rejectUnauthorized: false or
+  NODE_TLS_REJECT_UNAUTHORIZED="0" allows man-in-the-middle interception.
+remediation: |
+  Keep certificate validation enabled and configure a trusted CA certificate if needed:
+  ```javascript
+  https.request({ hostname: "api.example.com", rejectUnauthorized: true });
+  ```

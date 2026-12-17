@@ -1,0 +1,46 @@
+id: PY-PATH-001
+name: Path Traversal via Tainted File Path
+languages:
+  - python
+severity: High
+cwe_id: CWE-22
+owasp_2025: A01:2025 - Broken Access Control
+mode: taint
+tree_sitter_query: |
+  (call
+    function: (identifier) @_fn
+    (#match? @_fn "^(open|send_file)$")) @vuln
+
+  (call
+    function: (attribute
+      object: (identifier) @_mod
+      attribute: (identifier) @_fn2)
+    (#eq? @_mod "path")
+    (#eq? @_fn2 "join")) @vuln
+taint_spec:
+  sources:
+    - request.args
+    - request.form
+    - request.json
+    - input(
+    - sys.argv
+    - request
+  propagators:
+    - os.path.join
+    - path.join
+  sanitizers:
+    - os.path.basename
+    - basename
+    - secure_filename
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Using untrusted input to open or serve files without canonicalization allows
+  attackers to read or overwrite arbitrary files via ../ sequences.
+remediation: |
+  Strip directory components with `secure_filename` / `os.path.basename` and
+  verify the resolved path stays inside your base directory:
+  ```python
+  safe_name = os.path.basename(filename)
+  ```

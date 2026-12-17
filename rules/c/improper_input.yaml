@@ -1,0 +1,21 @@
+id: C-INPUT-001
+name: Unbounded String Input via scanf("%s")
+languages:
+  - c
+severity: High
+cwe_id: CWE-20
+owasp_2025: A06:2025 - Insecure Design
+mode: query_only
+tree_sitter_query: |
+  (call_expression
+    function: (identifier) @_fn
+    arguments: (argument_list
+      (string_literal) @_fmt
+      (_))
+    (#match? @_fn "^(scanf|sscanf|fscanf)$")
+    (#match? @_fmt "%s")) @vuln
+description: >
+  Using unbounded %s in scanf/sscanf/fscanf allows arbitrary-length input to
+  overflow destination stack or heap buffers (CWE-20 / CWE-120).
+remediation: |
+  Use `fgets(buf, sizeof(buf), stdin)` or specify an explicit width limit (e.g. `%63s`).

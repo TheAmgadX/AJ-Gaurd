@@ -1,0 +1,40 @@
+id: JS-CMDI-001
+name: OS Command Injection
+languages:
+  - javascript
+severity: Critical
+cwe_id: CWE-78
+owasp_2025: A03:2025 - Injection
+mode: taint
+tree_sitter_query: |
+  (call_expression
+    function: (member_expression
+      property: (property_identifier) @_fn)
+    (#match? @_fn "^(exec|execSync)$")) @vuln
+
+  (call_expression
+    function: (identifier) @_fn2
+    (#match? @_fn2 "^(exec|execSync)$")) @vuln
+taint_spec:
+  sources:
+    - req.query
+    - req.body
+    - req.params
+    - process.argv
+    - req
+  propagators:
+    - concat
+  sanitizers:
+    - Number
+    - parseInt
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Passing tainted input to child_process.exec/execSync spawns a shell and lets
+  attackers run arbitrary OS commands.
+remediation: |
+  Use `execFile` or `spawn` with `shell: false` and an explicit argument array:
+  ```javascript
+  execFile("ls", ["-l", targetDir]);
+  ```

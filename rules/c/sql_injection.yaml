@@ -1,0 +1,37 @@
+id: C-SQLI-001
+name: SQL Injection via Tainted C Query Buffer
+languages:
+  - c
+severity: Critical
+cwe_id: CWE-89
+owasp_2025: A03:2025 - Injection
+mode: taint
+tree_sitter_query: |
+  (call_expression
+    function: (identifier) @_fn
+    (#match? @_fn "^(sqlite3_exec|mysql_query|PQexec)$")) @vuln
+taint_spec:
+  sources:
+    - argv
+    - getenv
+    - fgets
+    - scanf
+    - recv
+  propagators:
+    - strcpy
+    - strcat
+    - sprintf
+    - snprintf
+  sanitizers: []
+  sink_arg_indices:
+    - 1
+  safe_if_constant: true
+description: >
+  Passing a dynamically formatted SQL buffer containing tainted input to
+  sqlite3_exec, mysql_query, or PQexec exposes the database to SQL injection.
+remediation: |
+  Use prepared statements (`sqlite3_prepare_v2` + `sqlite3_bind_text` or `PQexecParams`):
+  ```c
+  sqlite3_prepare_v2(db, "SELECT * FROM users WHERE name = ?", -1, &stmt, NULL);
+  sqlite3_bind_text(stmt, 1, username, -1, SQLITE_TRANSIENT);
+  ```

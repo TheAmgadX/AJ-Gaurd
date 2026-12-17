@@ -1,0 +1,38 @@
+id: JS-SQLI-001
+name: SQL Injection via Tainted Query String
+languages:
+  - javascript
+severity: Critical
+cwe_id: CWE-89
+owasp_2025: A03:2025 - Injection
+mode: taint
+tree_sitter_query: |
+  (call_expression
+    function: (member_expression
+      property: (property_identifier) @_method)
+    (#match? @_method "^(query|execute)$")) @vuln
+taint_spec:
+  sources:
+    - req.query
+    - req.body
+    - req.params
+    - req.headers
+    - process.argv
+    - process.env
+    - req
+  propagators:
+    - concat
+  sanitizers:
+    - Number
+    - parseInt
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Constructing SQL queries with tainted user input enables attackers to bypass
+  authentication or exfiltrate database contents.
+remediation: |
+  Pass parameterized placeholders and a separate values array:
+  ```javascript
+  db.query("SELECT * FROM users WHERE id = ?", [userId]);
+  ```

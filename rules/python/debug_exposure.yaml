@@ -1,0 +1,28 @@
+id: PY-DEBUG-001
+name: Debug Mode Enabled in Application Config
+languages:
+  - python
+severity: Medium
+cwe_id: CWE-489
+owasp_2025: A02:2025 - Security Misconfiguration
+mode: query_only
+tree_sitter_query: |
+  (call
+    arguments: (argument_list
+      (keyword_argument
+        name: (identifier) @_kw
+        value: (true)) @vuln
+      (#eq? @_kw "debug")))
+
+  (assignment
+    left: (identifier) @_var
+    right: (true)) @vuln
+    (#eq? @_var "DEBUG")
+description: >
+  Running web frameworks with debug=True exposes interactive debuggers, stack traces,
+  and environment details to remote attackers.
+remediation: |
+  Disable debug mode in production and control it strictly via deployment config:
+  ```python
+  app.run(debug=False)
+  ```

@@ -1,0 +1,48 @@
+id: PY-CMDI-001
+name: OS Command Injection
+languages:
+  - python
+severity: Critical
+cwe_id: CWE-78
+owasp_2025: A03:2025 - Injection
+mode: taint
+tree_sitter_query: |
+  (call
+    function: (attribute
+      object: (identifier) @_mod
+      attribute: (identifier) @_fn)
+    (#eq? @_mod "os")
+    (#match? @_fn "^(system|popen)$")) @vuln
+
+  (call
+    function: (attribute
+      object: (identifier) @_mod2
+      attribute: (identifier) @_fn2)
+    (#eq? @_mod2 "subprocess")
+    (#match? @_fn2 "^(run|call|Popen|check_output|check_call)$")) @vuln
+taint_spec:
+  sources:
+    - request.args
+    - request.form
+    - request.json
+    - input(
+    - sys.argv
+    - os.environ
+    - request
+  propagators:
+    - format
+  sanitizers:
+    - shlex.quote
+    - quote
+    - int
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Passing tainted user input into OS command execution APIs allows attackers to
+  execute arbitrary shell commands on the server.
+remediation: |
+  Pass an argument list with `shell=False` and validate or quote arguments:
+  ```python
+  subprocess.run(["ls", "-l", shlex.quote(target)], shell=False, check=True)
+  ```

@@ -1,0 +1,21 @@
+id: C-BUF-001
+name: Unbounded Unsafe C Memory/String Function
+languages:
+  - c
+severity: Critical
+cwe_id: CWE-120
+owasp_2025: A06:2025 - Insecure Design
+mode: query_only
+tree_sitter_query: |
+  (call_expression
+    function: (identifier) @_fn
+    (#match? @_fn "^(gets|strcpy|strcat|sprintf|vsprintf)$")) @vuln
+description: >
+  Functions such as gets, strcpy, strcat, and sprintf do not check destination buffer
+  bounds and can cause stack/heap buffer overflows leading to arbitrary code execution.
+remediation: |
+  Use bounded alternatives such as `fgets` or `snprintf` with explicit buffer sizes:
+  ```c
+  fgets(buf, sizeof(buf), stdin);
+  snprintf(dst, sizeof(dst), "%s", src);
+  ```

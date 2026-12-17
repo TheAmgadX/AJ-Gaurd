@@ -1,0 +1,17 @@
+id: C-CRYPTO-001
+name: Weak Hash Algorithm or Non-Cryptographic rand() PRNG
+languages:
+  - c
+severity: Medium
+cwe_id: CWE-327
+owasp_2025: A04:2025 - Cryptographic Failures
+mode: query_only
+tree_sitter_query: |
+  (call_expression
+    function: (identifier) @_fn
+    (#match? @_fn "^(MD5|MD5_Init|SHA1|SHA1_Init|rand|srand)$")) @vuln
+description: >
+  MD5/SHA1 are broken against collision attacks (CWE-327/328), and stdlib rand()
+  is predictable and unsuitable for cryptographic keys, nonces, or tokens.
+remediation: |
+  Use SHA-256 (`EVP_sha256()`) and a CSPRNG such as `getrandom()` or OpenSSL `RAND_bytes()`.

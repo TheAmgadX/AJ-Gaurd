@@ -1,0 +1,54 @@
+id: JS-XSS-001
+name: Cross-Site Scripting (XSS) via Unsafe DOM Sink
+languages:
+  - javascript
+severity: High
+cwe_id: CWE-79
+owasp_2025: A03:2025 - Injection
+mode: taint
+tree_sitter_query: |
+  (assignment_expression
+    left: (member_expression
+      property: (property_identifier) @_prop)
+    right: (_) @arg
+    (#match? @_prop "^(innerHTML|outerHTML)$")) @vuln
+
+  (call_expression
+    function: (member_expression
+      object: (identifier) @_obj
+      property: (property_identifier) @_fn)
+    (#eq? @_obj "document")
+    (#match? @_fn "^(write|writeln)$")) @vuln
+
+  (call_expression
+    function: (member_expression
+      property: (property_identifier) @_fn2)
+    (#eq? @_fn2 "send")) @vuln
+taint_spec:
+  sources:
+    - req.query
+    - req.body
+    - req.params
+    - location.search
+    - location.hash
+    - document.URL
+    - req
+  propagators:
+    - concat
+  sanitizers:
+    - DOMPurify.sanitize
+    - escapeHtml
+    - encodeURIComponent
+    - Number
+    - parseInt
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Writing untrusted data directly to innerHTML, document.write, or unescaped HTTP
+  responses executes attacker-controlled scripts in users' browsers.
+remediation: |
+  Use `textContent` for plain text or sanitize HTML with `DOMPurify.sanitize()`:
+  ```javascript
+  element.textContent = userInput;
+  ```

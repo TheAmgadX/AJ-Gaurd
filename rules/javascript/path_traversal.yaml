@@ -1,0 +1,36 @@
+id: JS-PATH-001
+name: Path Traversal via Tainted File Path
+languages:
+  - javascript
+severity: High
+cwe_id: CWE-22
+owasp_2025: A01:2025 - Broken Access Control
+mode: taint
+tree_sitter_query: |
+  (call_expression
+    function: (member_expression
+      property: (property_identifier) @_fn)
+    (#match? @_fn "^(readFile|readFileSync|writeFile|writeFileSync|sendFile)$")) @vuln
+taint_spec:
+  sources:
+    - req.query
+    - req.body
+    - req.params
+    - process.argv
+    - req
+  propagators:
+    - path.join
+  sanitizers:
+    - path.basename
+    - basename
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Passing tainted paths to filesystem APIs without stripping directories or
+  verifying a base root allows arbitrary file read/write via ../.
+remediation: |
+  Strip path traversal with `path.basename()` and enforce a base directory check:
+  ```javascript
+  const safePath = path.join(BASE_DIR, path.basename(req.query.file));
+  ```

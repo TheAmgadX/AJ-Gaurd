@@ -1,0 +1,42 @@
+id: PY-SQLI-001
+name: SQL Injection via Tainted Query String
+languages:
+  - python
+severity: Critical
+cwe_id: CWE-89
+owasp_2025: A03:2025 - Injection
+mode: taint
+tree_sitter_query: |
+  (call
+    function: (attribute
+      attribute: (identifier) @_method)
+    (#match? @_method "^(execute|executemany|raw)$")) @vuln
+taint_spec:
+  sources:
+    - request.args
+    - request.form
+    - request.json
+    - request.values
+    - request.data
+    - input(
+    - sys.argv
+    - os.environ
+    - req
+    - request
+  propagators:
+    - format
+    - str
+  sanitizers:
+    - int
+    - float
+  sink_arg_indices:
+    - 0
+  safe_if_constant: true
+description: >
+  Passing untrusted input directly into SQL query construction enables attackers
+  to alter query logic, read sensitive tables, or modify database records.
+remediation: |
+  Use parameterized queries with placeholders so user input is bound safely as data:
+  ```python
+  cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+  ```

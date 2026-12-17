@@ -1,0 +1,25 @@
+id: JS-CODEINJ-001
+name: Dynamic Code Evaluation via eval/Function
+languages:
+  - javascript
+severity: Critical
+cwe_id: CWE-94
+owasp_2025: A03:2025 - Injection
+mode: query_only
+tree_sitter_query: |
+  [
+    (call_expression
+      function: (identifier) @_fn
+      (#eq? @_fn "eval")) @vuln
+    (new_expression
+      constructor: (identifier) @_ctor
+      (#eq? @_ctor "Function")) @vuln
+  ]
+description: >
+  Dynamic execution via eval() or new Function() can run arbitrary attacker-controlled
+  JavaScript if any part of the evaluated string comes from untrusted input.
+remediation: |
+  Replace dynamic code evaluation with `JSON.parse()` for data or a safe lookup map:
+  ```javascript
+  const data = JSON.parse(rawInput);
+  ```
