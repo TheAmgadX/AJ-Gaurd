@@ -6,6 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tree_sitter::Query;
 
+include!(concat!(env!("OUT_DIR"), "/builtin_rules.rs"));
+
 /// Immutable compiled representation of a single YAML rule for one language.
 pub struct CompiledRule {
     pub rule: Rule,
@@ -40,6 +42,20 @@ impl EngineConfig {
             hash_acc = fnv1a_extend(hash_acc, contents.as_bytes());
 
             let parsed = parse_rule_file(path, &contents)?;
+            raw_rules.extend(parsed);
+        }
+
+        Self::from_rules(raw_rules, format!("{hash_acc:016x}"))
+    }
+
+    /// Load and compile the embedded default rules bundled at compile time.
+    pub fn load_builtin() -> Result<Self, EngineError> {
+        let mut raw_rules = Vec::new();
+        let mut hash_acc: u64 = 0xcbf2_9ce4_8422_2325;
+
+        for (rel_path, contents) in BUILTIN_YAML_RULES {
+            hash_acc = fnv1a_extend(hash_acc, contents.as_bytes());
+            let parsed = parse_rule_file(Path::new(rel_path), contents)?;
             raw_rules.extend(parsed);
         }
 

@@ -1,31 +1,48 @@
-id: JS-CRYPTO-001
-name: Weak Hash Algorithm or Insecure Math.random PRNG
-languages:
-  - javascript
-severity: Medium
-cwe_id: CWE-327
-owasp_2025: A04:2025 - Cryptographic Failures
-mode: query_only
-tree_sitter_query: |
-  (call_expression
-    function: (member_expression
-      property: (property_identifier) @_fn)
-    arguments: (arguments
-      (string) @_alg)
-    (#eq? @_fn "createHash")
-    (#match? @_alg "^['\"](md5|sha1)['\"]$")) @vuln
+- id: JS-HASH-001
+  name: Weak Cryptographic Hash Algorithm (MD5 / SHA-1)
+  languages:
+    - javascript
+  severity: Medium
+  cwe_id: CWE-328
+  owasp_2025: A04:2025 - Cryptographic Failures
+  mode: query_only
+  tree_sitter_query: |
+    (call_expression
+      function: (member_expression
+        property: (property_identifier) @_fn)
+      arguments: (arguments
+        (string) @_alg)
+      (#eq? @_fn "createHash")
+      (#match? @_alg "^['\"](md5|sha1)['\"]$")) @vuln
+  description: >
+    MD5 and SHA-1 hashes have known collision weaknesses and should not be used
+    for security-critical digests or signatures.
+  remediation: |
+    Use SHA-256 or stronger:
+    ```javascript
+    crypto.createHash("sha256").update(data).digest("hex");
+    ```
 
-  (call_expression
-    function: (member_expression
-      object: (identifier) @_obj
-      property: (property_identifier) @_fn2)
-    (#eq? @_obj "Math")
-    (#eq? @_fn2 "random")) @vuln
-description: >
-  MD5/SHA-1 hashes have known collision weaknesses (CWE-327/328), and Math.random()
-  is not cryptographically secure for tokens, keys, or session IDs.
-remediation: |
-  Use `crypto.createHash('sha256')` and `crypto.randomBytes()` / `crypto.randomUUID()`:
-  ```javascript
-  const token = crypto.randomBytes(32).toString("hex");
-  ```
+- id: JS-PRNG-001
+  name: Insecure PRNG via Math.random()
+  languages:
+    - javascript
+  severity: Medium
+  cwe_id: CWE-327
+  owasp_2025: A04:2025 - Cryptographic Failures
+  mode: query_only
+  tree_sitter_query: |
+    (call_expression
+      function: (member_expression
+        object: (identifier) @_obj
+        property: (property_identifier) @_fn2)
+      (#eq? @_obj "Math")
+      (#eq? @_fn2 "random")) @vuln
+  description: >
+    Math.random() is not cryptographically secure and can be predicted when used
+    for session IDs, API tokens, or OTPs.
+  remediation: |
+    Use `crypto.randomBytes()` or `crypto.randomUUID()`:
+    ```javascript
+    const token = crypto.randomBytes(32).toString("hex");
+    ```

@@ -9,8 +9,8 @@ mode: query_only
 tree_sitter_query: |
   (pair
     key: (property_identifier) @_k
-    value: (false)) @vuln
-    (#eq? @_k "rejectUnauthorized")
+    value: (false)
+    (#eq? @_k "rejectUnauthorized")) @vuln
 
   (assignment_expression
     left: (member_expression

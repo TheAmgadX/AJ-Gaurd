@@ -1,0 +1,20 @@
+id: GO-TLS-001
+name: Disabled TLS Certificate Verification (InsecureSkipVerify)
+languages:
+  - go
+severity: High
+cwe_id: CWE-295
+owasp_2025: A02:2025 - Security Misconfiguration
+mode: query_only
+tree_sitter_query: |
+  (keyed_element
+    (literal_element
+      (identifier) @_key)
+    (literal_element
+      (true))
+    (#eq? @_key "InsecureSkipVerify")) @vuln
+description: >
+  Setting InsecureSkipVerify: true in tls.Config disables TLS certificate
+  validation and exposes outbound/database connections to MitM attacks.
+remediation: |
+  Keep `InsecureSkipVerify: false` (default) and configure `RootCAs` for custom CAs.

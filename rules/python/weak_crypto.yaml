@@ -1,30 +1,44 @@
-id: PY-CRYPTO-001
-name: Weak Hash Algorithm or Non-Cryptographic PRNG
-languages:
-  - python
-severity: Medium
-cwe_id: CWE-327
-owasp_2025: A04:2025 - Cryptographic Failures
-mode: query_only
-tree_sitter_query: |
-  (call
-    function: (attribute
-      object: (identifier) @_mod
-      attribute: (identifier) @_fn)
-    (#eq? @_mod "hashlib")
-    (#match? @_fn "^(md5|sha1)$")) @vuln
+- id: PY-HASH-001
+  name: Weak Cryptographic Hash Algorithm (MD5 / SHA-1)
+  languages:
+    - python
+  severity: Medium
+  cwe_id: CWE-328
+  owasp_2025: A04:2025 - Cryptographic Failures
+  mode: query_only
+  tree_sitter_query: |
+    (call
+      function: (attribute
+        object: (identifier) @_mod
+        attribute: (identifier) @_fn)
+      (#eq? @_mod "hashlib")
+      (#match? @_fn "^(md5|sha1)$")) @vuln
+  description: >
+    MD5 and SHA-1 are vulnerable to practical collision attacks and are unsuitable
+    for integrity checks or password hashing.
+  remediation: |
+    Use SHA-256 (`hashlib.sha256()`) for digests and Argon2/bcrypt for passwords.
 
-  (call
-    function: (attribute
-      object: (identifier) @_mod2
-      attribute: (identifier) @_fn2)
-    (#eq? @_mod2 "random")
-    (#match? @_fn2 "^(random|randint|choice)$")) @vuln
-description: >
-  MD5 and SHA-1 are vulnerable to collision attacks (CWE-327/328), and the standard
-  random module is predictable and unsafe for tokens or passwords.
-remediation: |
-  Use `hashlib.sha256()` for integrity checks and `secrets` for tokens:
-  ```python
-  token = secrets.token_urlsafe(32)
-  ```
+- id: PY-PRNG-001
+  name: Non-Cryptographic PRNG (random module)
+  languages:
+    - python
+  severity: Medium
+  cwe_id: CWE-327
+  owasp_2025: A04:2025 - Cryptographic Failures
+  mode: query_only
+  tree_sitter_query: |
+    (call
+      function: (attribute
+        object: (identifier) @_mod2
+        attribute: (identifier) @_fn2)
+      (#eq? @_mod2 "random")
+      (#match? @_fn2 "^(random|randint|choice)$")) @vuln
+  description: >
+    Python's standard random module uses a predictable Mersenne Twister PRNG and
+    is unsafe for tokens, reset links, or keys.
+  remediation: |
+    Use the `secrets` module for security-sensitive randomness:
+    ```python
+    token = secrets.token_urlsafe(32)
+    ```

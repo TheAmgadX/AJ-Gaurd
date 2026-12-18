@@ -1,0 +1,57 @@
+- id: GO-HASH-001
+  name: Weak Cryptographic Hash Algorithm (MD5 / SHA-1)
+  languages:
+    - go
+  severity: Medium
+  cwe_id: CWE-328
+  owasp_2025: A04:2025 - Cryptographic Failures
+  mode: query_only
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#match? @_pkg "^(md5|sha1)$")
+      (#match? @_fn "^(New|Sum)$")) @vuln
+  description: >
+    MD5 and SHA-1 are vulnerable to collision attacks and unsafe for passwords,
+    tokens, or integrity verification.
+  remediation: |
+    Use `crypto/sha256` (`sha256.Sum256`) for digests and `bcrypt`/`argon2` for passwords.
+
+- id: GO-PRNG-001
+  name: Non-Cryptographic PRNG (math/rand) or Broken Cipher
+  languages:
+    - go
+  severity: Medium
+  cwe_id: CWE-327
+  owasp_2025: A04:2025 - Cryptographic Failures
+  mode: query_only
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#eq? @_pkg "rand")
+      (#match? @_fn "^(Intn|Int31|Int31n|Int63|Int63n|Float32|Float64|Uint32|Uint64|Seed|NewSource)$")) @vuln
+
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg_int
+        field: (field_identifier) @_fn_int)
+      arguments: (argument_list) @_args
+      (#eq? @_pkg_int "rand")
+      (#eq? @_fn_int "Int")
+      (#eq? @_args "()")) @vuln
+
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg2
+        field: (field_identifier) @_fn2)
+      (#match? @_pkg2 "^(des|rc4)$")
+      (#eq? @_fn2 "NewCipher")) @vuln
+  description: >
+    math/rand is predictable and unsafe for tokens/secrets, and DES/RC4 are
+    broken symmetric ciphers.
+  remediation: |
+    Use `crypto/rand` (`rand.Read`) for tokens and AES-GCM (`crypto/aes`) for encryption.

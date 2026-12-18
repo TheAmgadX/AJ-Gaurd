@@ -23,6 +23,18 @@ pub fn is_pure_constant(node: Node<'_>, language: Language) -> bool {
             "concatenated_string" => all_children_match(node, |c| is_pure_constant(c, language)),
             _ => false,
         },
+        Language::Go => matches!(
+            node.kind(),
+            "int_literal"
+                | "float_literal"
+                | "imaginary_literal"
+                | "rune_literal"
+                | "true"
+                | "false"
+                | "nil"
+                | "interpreted_string_literal"
+                | "raw_string_literal"
+        ),
     }
 }
 
@@ -40,7 +52,7 @@ pub fn eval_expr_taint(
     }
 
     if let Ok(text) = node.utf8_text(source)
-        && matches_any_pattern(text, &spec.sources)
+        && matches_source_pattern(node, text, &spec.sources)
     {
         return Some(TraceStep {
             file_path: file_path.to_string(),
@@ -67,7 +79,9 @@ pub fn eval_expr_taint(
             return Some(step);
         }
         if let Some(func) = node.child_by_field_name("function")
-            && let Some(recv) = func.child_by_field_name("object")
+            && let Some(recv) = func
+                .child_by_field_name("object")
+                .or_else(|| func.child_by_field_name("operand"))
             && let Some(step) =
                 eval_expr_taint(recv, file_path, source, tainted, spec, language)
         {
@@ -96,7 +110,7 @@ fn eval_children_taint(
     None
 }
 
-fn is_sanitized_call(node: Node<'_>, source: &[u8], spec: &TaintSpec) -> bool {
+pub fn is_sanitized_call(node: Node<'_>, source: &[u8], spec: &TaintSpec) -> bool {
     if spec.sanitizers.is_empty() {
         return false;
     }
@@ -109,11 +123,26 @@ fn is_sanitized_call(node: Node<'_>, source: &[u8], spec: &TaintSpec) -> bool {
     false
 }
 
-fn is_call_node(node: Node<'_>, language: Language) -> bool {
+pub fn is_call_node(node: Node<'_>, language: Language) -> bool {
     match language {
         Language::Python => node.kind() == "call",
-        Language::JavaScript | Language::C => node.kind() == "call_expression",
+        Language::JavaScript | Language::C | Language::Go => node.kind() == "call_expression",
     }
+}
+
+pub fn matches_source_pattern(node: Node<'_>, text: &str, sources: &[String]) -> bool {
+    let compact = text.trim();
+    sources.iter().any(|pat| {
+        let pat = pat.trim();
+        if pat.is_empty() {
+            return false;
+        }
+        if pat.contains('.') || pat.contains('(') {
+            compact.starts_with(pat)
+        } else {
+            node.kind() == "identifier" && compact == pat
+        }
+    })
 }
 
 pub fn matches_any_pattern(text: &str, patterns: &[String]) -> bool {

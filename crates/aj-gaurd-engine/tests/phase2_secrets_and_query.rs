@@ -66,8 +66,9 @@ obj = pickle.loads(raw)
         .map(|f| f.cwe_id)
         .collect();
     assert!(py_cwes.contains(&"CWE-489".to_string()));
+    assert!(py_cwes.contains(&"CWE-328".to_string()));
     assert!(py_cwes.contains(&"CWE-327".to_string()));
-    assert!(py_cwes.contains(&"CWE-94".to_string()));
+    assert!(py_cwes.contains(&"CWE-502".to_string()));
 
     let js_src = r#"
 const h = crypto.createHash("md5");
@@ -81,6 +82,7 @@ app.use(cors({ origin: "*" }));
         .into_iter()
         .map(|f| f.cwe_id)
         .collect();
+    assert!(js_cwes.contains(&"CWE-328".to_string()));
     assert!(js_cwes.contains(&"CWE-327".to_string()));
     assert!(js_cwes.contains(&"CWE-295".to_string()));
     assert!(js_cwes.contains(&"CWE-489".to_string()));
@@ -89,6 +91,7 @@ app.use(cors({ origin: "*" }));
 void misc(CURL *c, char *buf) {
     curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER, 0L);
     MD5(buf, 4, buf);
+    int r = rand();
     scanf("%s", buf);
 }
 "#;
@@ -99,6 +102,7 @@ void misc(CURL *c, char *buf) {
         .map(|f| f.cwe_id)
         .collect();
     assert!(c_cwes.contains(&"CWE-295".to_string()));
+    assert!(c_cwes.contains(&"CWE-328".to_string()));
     assert!(c_cwes.contains(&"CWE-327".to_string()));
     assert!(c_cwes.contains(&"CWE-20".to_string()));
 
@@ -113,5 +117,43 @@ void misc_safe(CURL *c, char *buf) {
             .scan_str(Path::new("misc_safe.c"), Language::C, c_safe)
             .unwrap()
             .is_empty()
+    );
+}
+
+#[test]
+fn non_secret_keys_and_unrelated_false_or_true_literals_do_not_false_positive() {
+    let engine = Engine::from_rules_dir(&rules_dir()).unwrap();
+
+    // JS `{ ok: false }` must NOT match JS-TLS-001, and `{ key: 'GET:/...' }` must NOT match JS-SECRET-001.
+    let js_safe = r#"
+const status = { ok: false, in_cluster: false, degraded: false };
+const tags = { service: 'conversations', key: 'GET:/api/v1/conversations/{id}' };
+"#;
+    let js_findings = engine
+        .scan_str(Path::new("safe_k6.js"), Language::JavaScript, js_safe)
+        .unwrap();
+    assert!(
+        js_findings.is_empty(),
+        "expected no false positives on JS safe object literals, got: {js_findings:#?}"
+    );
+
+    // Python `flag = True` must NOT match PY-DEBUG-001 (only `DEBUG = True`).
+    let py_safe = "enabled = True\n";
+    let py_findings = engine
+        .scan_str(Path::new("safe_flag.py"), Language::Python, py_safe)
+        .unwrap();
+    assert!(
+        py_findings.is_empty(),
+        "expected no false positives on Python `enabled = True`, got: {py_findings:#?}"
+    );
+
+    // Go Redis cache key `key := "auth:test:..."` must NOT match GO-SECRET-001.
+    let go_safe = "package main\nfunc f() { key := \"auth:test:hash-val-12345\"; _ = key }\n";
+    let go_findings = engine
+        .scan_str(Path::new("redis_key.go"), Language::Go, go_safe)
+        .unwrap();
+    assert!(
+        go_findings.is_empty(),
+        "expected no false positives on Go Redis cache key, got: {go_findings:#?}"
     );
 }

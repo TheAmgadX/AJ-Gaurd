@@ -9,6 +9,7 @@ pub enum Language {
     Python,
     JavaScript,
     C,
+    Go,
 }
 
 impl Language {
@@ -19,6 +20,7 @@ impl Language {
             "py" | "pyw" => Some(Self::Python),
             "js" | "jsx" | "mjs" | "cjs" => Some(Self::JavaScript),
             "c" | "h" => Some(Self::C),
+            "go" => Some(Self::Go),
             _ => None,
         }
     }
@@ -29,6 +31,7 @@ impl Language {
             Self::Python => tree_sitter_python::LANGUAGE.into(),
             Self::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
             Self::C => tree_sitter_c::LANGUAGE.into(),
+            Self::Go => tree_sitter_go::LANGUAGE.into(),
         }
     }
 
@@ -37,6 +40,7 @@ impl Language {
             Self::Python => "python",
             Self::JavaScript => "javascript",
             Self::C => "c",
+            Self::Go => "go",
         }
     }
 }

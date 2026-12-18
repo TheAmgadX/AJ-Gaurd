@@ -1,0 +1,84 @@
+- id: GO-CMDI-001
+  name: OS Command Injection via Tainted Executable
+  languages:
+    - go
+  severity: Critical
+  cwe_id: CWE-78
+  owasp_2025: A03:2025 - Injection
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#eq? @_pkg "exec")
+      (#eq? @_fn "Command")) @vuln
+  taint_spec:
+    sources:
+      - chi.URLParam
+      - r.URL.Query
+      - r.FormValue
+      - r.PostFormValue
+      - r.PathValue
+      - os.Args
+    propagators:
+      - fmt.Sprintf
+    sanitizers:
+      - strconv.Atoi
+      - filepath.Base
+    sink_arg_indices:
+      - 0
+    safe_if_constant: true
+  description: >
+    Passing untrusted user input as the executable name in exec.Command() lets
+    attackers launch arbitrary binaries on the host.
+  remediation: |
+    Pass a constant binary path and separate validated arguments:
+    ```go
+    cmd := exec.Command("/usr/bin/pg_dump", "--table", safeTable)
+    ```
+
+- id: GO-CMDI-002
+  name: OS Command Injection via Shell Invocation (exec.Command sh -c)
+  languages:
+    - go
+  severity: Critical
+  cwe_id: CWE-78
+  owasp_2025: A03:2025 - Injection
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      arguments: (argument_list
+        (interpreted_string_literal) @_shell
+        (interpreted_string_literal) @_flag
+        (_))
+      (#eq? @_pkg "exec")
+      (#eq? @_fn "Command")
+      (#match? @_shell "^\"(sh|bash|/bin/sh|/bin/bash)\"$")
+      (#eq? @_flag "\"-c\"")) @vuln
+  taint_spec:
+    sources:
+      - chi.URLParam
+      - r.URL.Query
+      - r.FormValue
+      - r.PostFormValue
+      - r.PathValue
+      - os.Args
+    propagators:
+      - fmt.Sprintf
+    sanitizers:
+      - strconv.Atoi
+    sink_arg_indices:
+      - 2
+    safe_if_constant: true
+  description: >
+    Invoking `exec.Command("sh", "-c", ...)` with tainted input allows shell
+    metacharacter injection and arbitrary command execution.
+  remediation: |
+    Invoke the target binary directly without a shell wrapper:
+    ```go
+    exec.Command("tar", "-cf", "backup.tar", safeTarget)
+    ```

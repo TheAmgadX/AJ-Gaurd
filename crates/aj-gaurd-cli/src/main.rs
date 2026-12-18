@@ -1,7 +1,13 @@
-use aj_gaurd_engine::{Engine, Finding, ScanReport, Severity};
+mod export;
+mod format;
+
+use aj_gaurd_engine::{Engine, evaluate_samples};
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
+use export::{to_html, to_markdown, to_sarif_json};
+use format::{print_eval_report, print_terminal_report};
 use owo_colors::OwoColorize;
+use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -23,13 +29,21 @@ enum Commands {
         /// Target file or directory to scan.
         target: PathBuf,
 
-        /// Directory containing YAML vulnerability rules.
-        #[arg(long, default_value = "rules")]
-        rules: PathBuf,
+        /// Directory containing YAML vulnerability rules (defaults to `./rules` or built-in rules).
+        #[arg(long)]
+        rules: Option<PathBuf>,
 
         /// Output format.
         #[arg(long, value_enum, default_value_t = OutputFormat::Terminal)]
         format: OutputFormat,
+
+        /// Write formatted output to a file instead of stdout.
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+
+        /// Bypass reading/writing the `.aj-gaurd/` persistent cache.
+        #[arg(long)]
+        no_cache: bool,
 
         /// Include findings suppressed via `aj-gaurd-ignore` comments.
         #[arg(long)]
@@ -39,10 +53,34 @@ enum Commands {
         #[arg(long)]
         fail_on_findings: bool,
     },
+
+    /// Evaluate accuracy against paired `samples/vulnerable/` and `samples/patched/` fixtures.
+    Eval {
+        /// Root samples directory containing `vulnerable/` and `patched/`.
+        #[arg(default_value = "samples")]
+        samples: PathBuf,
+
+        /// Directory containing YAML vulnerability rules (defaults to `./rules` or built-in rules).
+        #[arg(long)]
+        rules: Option<PathBuf>,
+
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = EvalFormat::Terminal)]
+        format: EvalFormat,
+    },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum OutputFormat {
+    Terminal,
+    Json,
+    Markdown,
+    Sarif,
+    Html,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum EvalFormat {
     Terminal,
     Json,
 }
@@ -65,21 +103,33 @@ fn run() -> Result<ExitCode> {
             target,
             rules,
             format,
+            output,
+            no_cache,
             include_suppressed,
             fail_on_findings,
         } => {
-            let engine = Engine::from_rules_dir(&rules)
-                .with_context(|| format!("loading rules from {}", rules.display()))?;
-            let report = engine
-                .scan_path(&target, include_suppressed)
+            let engine = load_engine(rules.as_deref())?;
+            let (report, _) = engine
+                .scan_path_with_options(&target, include_suppressed, !no_cache)
                 .with_context(|| format!("scanning {}", target.display()))?;
 
-            match format {
-                OutputFormat::Terminal => print_terminal_report(&report),
-                OutputFormat::Json => {
-                    let json = serde_json::to_string_pretty(&report)?;
-                    println!("{json}");
+            let rendered = match format {
+                OutputFormat::Terminal => None,
+                OutputFormat::Json => Some(serde_json::to_string_pretty(&report)?),
+                OutputFormat::Markdown => Some(to_markdown(&report)),
+                OutputFormat::Sarif => Some(to_sarif_json(&report)?),
+                OutputFormat::Html => Some(to_html(&report)),
+            };
+
+            if let Some(text) = rendered {
+                if let Some(path) = output {
+                    fs::write(&path, text)
+                        .with_context(|| format!("writing report to {}", path.display()))?;
+                } else {
+                    println!("{text}");
                 }
+            } else {
+                print_terminal_report(&report);
             }
 
             if fail_on_findings && report.summary_counts.active_total() > 0 {
@@ -88,83 +138,38 @@ fn run() -> Result<ExitCode> {
                 Ok(ExitCode::SUCCESS)
             }
         }
-    }
-}
+        Commands::Eval {
+            samples,
+            rules,
+            format,
+        } => {
+            let engine = load_engine(rules.as_deref())?;
+            let eval = evaluate_samples(&engine, &samples)
+                .with_context(|| format!("evaluating samples in {}", samples.display()))?;
 
-fn print_terminal_report(report: &ScanReport) {
-    println!("{}", "AJ-Gaurd Security Scan Report".bold().cyan());
-    println!(
-        "Target: {} | Files: {} | Duration: {} ms",
-        report.target, report.files_scanned, report.duration_ms
-    );
-    println!(
-        "Summary: {} critical, {} high, {} medium, {} low ({} suppressed)\n",
-        report.summary_counts.critical.red().bold(),
-        report.summary_counts.high.bright_red().bold(),
-        report.summary_counts.medium.yellow().bold(),
-        report.summary_counts.low.blue().bold(),
-        report.summary_counts.suppressed.dimmed(),
-    );
+            match format {
+                EvalFormat::Terminal => print_eval_report(&eval),
+                EvalFormat::Json => println!("{}", serde_json::to_string_pretty(&eval)?),
+            }
 
-    if report.findings.is_empty() {
-        println!("{}", "No vulnerabilities detected.".green().bold());
-        return;
-    }
-
-    for (idx, finding) in report.findings.iter().enumerate() {
-        print_finding(idx + 1, finding);
-    }
-}
-
-fn print_finding(index: usize, f: &Finding) {
-    let sev_label = match f.severity {
-        Severity::Critical => format!("[{}]", f.severity).red().bold().to_string(),
-        Severity::High => format!("[{}]", f.severity).bright_red().bold().to_string(),
-        Severity::Medium => format!("[{}]", f.severity).yellow().bold().to_string(),
-        Severity::Low => format!("[{}]", f.severity).blue().bold().to_string(),
-    };
-    let suppressed_tag = if f.suppressed {
-        format!(" {}", "(SUPPRESSED)".dimmed())
-    } else {
-        String::new()
-    };
-
-    println!(
-        "{}. {} {} ({} | {}) — {}{}",
-        index,
-        sev_label,
-        f.rule_id.bold(),
-        f.cwe_id.cyan(),
-        f.owasp_2025.dimmed(),
-        f.title.bold(),
-        suppressed_tag,
-    );
-    println!(
-        "   {} {}:{}:{}",
-        "at".dimmed(),
-        f.file_path,
-        f.span.start_line,
-        f.span.start_col
-    );
-
-    for (offset, line) in f.snippet.lines().enumerate() {
-        println!(
-            "   {:>4} | {}",
-            (f.span.start_line + offset).dimmed(),
-            line
-        );
-    }
-
-    if !f.taint_trace.is_empty() {
-        println!("   {}", "Taint Path:".yellow().bold());
-        for step in &f.taint_trace {
-            println!(
-                "     -> {}:{} `{}` ({})",
-                step.file_path, step.line, step.symbol, step.note
-            );
+            if eval.passed() {
+                Ok(ExitCode::SUCCESS)
+            } else {
+                Ok(ExitCode::from(1))
+            }
         }
     }
+}
 
-    println!("   {} {}", "Risk:".bold(), f.message.trim());
-    println!("   {} {}\n", "Suggestion:".green().bold(), f.remediation.trim());
+fn load_engine(rules_dir: Option<&std::path::Path>) -> Result<Engine> {
+    if let Some(dir) = rules_dir {
+        return Engine::from_rules_dir(dir)
+            .with_context(|| format!("loading rules from {}", dir.display()));
+    }
+    let default_dir = std::path::Path::new("rules");
+    if default_dir.is_dir() {
+        return Engine::from_rules_dir(default_dir)
+            .with_context(|| format!("loading rules from {}", default_dir.display()));
+    }
+    Engine::from_builtin().context("loading built-in rules")
 }

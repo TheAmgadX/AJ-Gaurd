@@ -1,0 +1,100 @@
+- id: GO-SQLI-001
+  name: PostgreSQL / SQL Injection (Query / Exec)
+  languages:
+    - go
+  severity: Critical
+  cwe_id: CWE-89
+  owasp_2025: A03:2025 - Injection
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        field: (field_identifier) @_method)
+      arguments: (argument_list
+        . (_) @_arg0)
+      (#match? @_method "^(Query|QueryRow|Exec)$")
+      (#not-match? @_arg0 "(?i)^(.*ctx|context\\..*|.*\\.Context\\(\\))$")) @vuln
+  taint_spec:
+    sources:
+      - chi.URLParam
+      - r.URL.Query
+      - r.FormValue
+      - r.PostFormValue
+      - r.Header.Get
+      - r.Body
+      - r.PathValue
+      - io.ReadAll
+      - os.Args
+      - os.Getenv
+    propagators:
+      - fmt.Sprintf
+    sanitizers:
+      - strconv.Atoi
+      - strconv.ParseInt
+      - strconv.ParseUint
+      - strconv.ParseFloat
+      - uuid.Parse
+    sink_arg_indices:
+      - 0
+    safe_if_constant: true
+  description: >
+    Passing dynamically formatted SQL strings containing Chi/HTTP user input
+    to database/sql, pgx, or sqlx Query/Exec allows PostgreSQL SQL injection.
+  remediation: |
+    Use PostgreSQL `$1, $2` positional placeholders instead of `fmt.Sprintf`:
+    ```go
+    row := db.QueryRow("SELECT id, name FROM users WHERE id = $1", userID)
+    ```
+
+- id: GO-SQLI-002
+  name: PostgreSQL / SQL Injection (QueryContext / ExecContext)
+  languages:
+    - go
+  severity: Critical
+  cwe_id: CWE-89
+  owasp_2025: A03:2025 - Injection
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        field: (field_identifier) @_method)
+      (#match? @_method "^(QueryContext|QueryRowContext|ExecContext)$")) @vuln
+
+    (call_expression
+      function: (selector_expression
+        field: (field_identifier) @_method2)
+      arguments: (argument_list
+        . (_) @_arg0)
+      (#match? @_method2 "^(Query|QueryRow|Exec)$")
+      (#match? @_arg0 "(?i)^(.*ctx|context\\..*|.*\\.Context\\(\\))$")) @vuln
+  taint_spec:
+    sources:
+      - chi.URLParam
+      - r.URL.Query
+      - r.FormValue
+      - r.PostFormValue
+      - r.Header.Get
+      - r.Body
+      - r.PathValue
+      - io.ReadAll
+      - os.Args
+      - os.Getenv
+    propagators:
+      - fmt.Sprintf
+    sanitizers:
+      - strconv.Atoi
+      - strconv.ParseInt
+      - strconv.ParseUint
+      - strconv.ParseFloat
+      - uuid.Parse
+    sink_arg_indices:
+      - 1
+    safe_if_constant: true
+  description: >
+    Passing tainted SQL strings as argument 1 to pgx/database/sql *Context
+    methods enables PostgreSQL SQL injection.
+  remediation: |
+    Pass a constant SQL string with `$1` placeholders to `QueryContext`/`ExecContext`:
+    ```go
+    rows, err := pool.Query(ctx, "SELECT id, email FROM users WHERE id = $1", userID)
+    ```

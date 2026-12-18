@@ -1,0 +1,42 @@
+- id: GO-DESER-001
+  name: Unsafe Binary Deserialization via encoding/gob
+  languages:
+    - go
+  severity: High
+  cwe_id: CWE-502
+  owasp_2025: A08:2025 - Software or Data Integrity Failures
+  mode: query_only
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#eq? @_pkg "gob")
+      (#eq? @_fn "NewDecoder")) @vuln
+  description: >
+    encoding/gob is not hardened against untrusted input and can cause panic
+    or resource exhaustion when decoding attacker-controlled network streams.
+  remediation: |
+    Use `encoding/json` with strict struct validation and `http.MaxBytesReader`
+    for external request bodies.
+
+- id: GO-CODEINJ-001
+  name: Dynamic Native Plugin Loading via plugin.Open
+  languages:
+    - go
+  severity: Critical
+  cwe_id: CWE-94
+  owasp_2025: A03:2025 - Injection
+  mode: query_only
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#eq? @_pkg "plugin")
+      (#eq? @_fn "Open")) @vuln
+  description: >
+    Loading dynamic shared libraries via plugin.Open executes arbitrary native
+    init code if the path or plugin artifact can be influenced.
+  remediation: |
+    Compile features statically or verify cryptographic signatures before loading.

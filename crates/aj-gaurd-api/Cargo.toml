@@ -1,0 +1,24 @@
+[package]
+name = "aj-gaurd-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aj-gaurd-engine = { path = "../aj-gaurd-engine" }
+anyhow.workspace = true
+axum.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

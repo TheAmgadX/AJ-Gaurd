@@ -1,0 +1,87 @@
+- id: GO-XSS-001
+  name: Cross-Site Scripting (XSS) via Unescaped HTTP Write / template.HTML
+  languages:
+    - go
+  severity: High
+  cwe_id: CWE-79
+  owasp_2025: A03:2025 - Injection
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_w
+        field: (field_identifier) @_fn)
+      (#eq? @_w "w")
+      (#eq? @_fn "Write")) @vuln
+
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn2)
+      (#eq? @_pkg "template")
+      (#eq? @_fn2 "HTML")) @vuln
+  taint_spec:
+    sources:
+      - chi.URLParam
+      - r.URL.Query
+      - r.FormValue
+      - r.PostFormValue
+      - r.PathValue
+    propagators:
+      - fmt.Sprintf
+    sanitizers:
+      - html.EscapeString
+      - template.HTMLEscapeString
+      - strconv.Atoi
+    sink_arg_indices:
+      - 0
+    safe_if_constant: true
+  description: >
+    Writing untrusted request data directly to http.ResponseWriter or wrapping
+    it in template.HTML bypasses escaping and enables reflected/stored XSS.
+  remediation: |
+    Escape user content with `html.EscapeString()` or render via `html/template`:
+    ```go
+    w.Write([]byte("<b>" + html.EscapeString(name) + "</b>"))
+    ```
+
+- id: GO-XSS-002
+  name: Cross-Site Scripting (XSS) via fmt.Fprintf / io.WriteString
+  languages:
+    - go
+  severity: High
+  cwe_id: CWE-79
+  owasp_2025: A03:2025 - Injection
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      arguments: (argument_list
+        . (identifier) @_w)
+      (#match? @_pkg "^(fmt|io)$")
+      (#match? @_fn "^(Fprintf|WriteString)$")
+      (#eq? @_w "w")) @vuln
+  taint_spec:
+    sources:
+      - chi.URLParam
+      - r.URL.Query
+      - r.FormValue
+      - r.PostFormValue
+      - r.PathValue
+    propagators:
+      - fmt.Sprintf
+    sanitizers:
+      - html.EscapeString
+      - template.HTMLEscapeString
+    sink_arg_indices:
+      - 1
+      - 2
+      - 3
+    safe_if_constant: true
+  description: >
+    Writing unescaped user input via fmt.Fprintf(w, ...) or io.WriteString(w, ...)
+    allows attackers to inject executable HTML/JS into the HTTP response.
+  remediation: |
+    Use `html.EscapeString` or `encoding/json` with `application/json` Content-Type.

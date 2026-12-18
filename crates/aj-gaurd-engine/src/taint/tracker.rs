@@ -108,6 +108,24 @@ fn walk_statements(
             handle_c_buffer_call(node, file_path, source, spec, tainted);
             return;
         }
+        (Language::Go, "short_var_declaration" | "assignment_statement") => {
+            if let (Some(lhs_list), Some(rhs_list)) = (
+                node.child_by_field_name("left"),
+                node.child_by_field_name("right"),
+            ) {
+                update_go_binding_list(lhs_list, rhs_list, file_path, source, spec, tainted);
+            }
+            return;
+        }
+        (Language::Go, "var_spec") => {
+            if let (Some(lhs), Some(rhs_list)) = (
+                node.child_by_field_name("name"),
+                node.child_by_field_name("value"),
+            ) {
+                update_go_binding_list(lhs, rhs_list, file_path, source, spec, tainted);
+            }
+            return;
+        }
         _ => {}
     }
 
@@ -123,6 +141,38 @@ fn walk_statements(
             stop_byte,
             tainted,
         );
+    }
+}
+
+fn update_go_binding_list(
+    lhs_list: Node<'_>,
+    rhs_list: Node<'_>,
+    file_path: &str,
+    source: &[u8],
+    spec: &TaintSpec,
+    tainted: &mut HashMap<String, TraceStep>,
+) {
+    let mut lhs_nodes = Vec::new();
+    if lhs_list.kind() == "expression_list" {
+        let mut cursor = lhs_list.walk();
+        lhs_nodes.extend(lhs_list.named_children(&mut cursor));
+    } else {
+        lhs_nodes.push(lhs_list);
+    }
+
+    let mut rhs_nodes = Vec::new();
+    if rhs_list.kind() == "expression_list" {
+        let mut cursor = rhs_list.walk();
+        rhs_nodes.extend(rhs_list.named_children(&mut cursor));
+    } else {
+        rhs_nodes.push(rhs_list);
+    }
+
+    for (idx, lhs) in lhs_nodes.into_iter().enumerate() {
+        let rhs = rhs_nodes.get(idx).or_else(|| rhs_nodes.last()).copied();
+        if let Some(rhs_node) = rhs {
+            update_binding(lhs, rhs_node, file_path, source, spec, Language::Go, tainted);
+        }
     }
 }
 

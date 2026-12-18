@@ -1,0 +1,11 @@
+id = "aj-gaurd"
+name = "AJ-Gaurd"
+version = "0.1.0"
+schema_version = 1
+authors = ["TheAmgadX"]
+description = "Real-time SAST security diagnostics and cross-file taint tracking for Python, JavaScript, C, and Go."
+repository = "https://github.com/TheAmgadX/AJ-Gaurd"
+
+[language_servers.aj-gaurd]
+name = "AJ-Gaurd"
+languages = ["Python", "JavaScript", "C", "Go"]

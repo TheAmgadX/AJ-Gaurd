@@ -1,0 +1,92 @@
+@layer base, theme, components, utilities;
+
+@layer theme {
+  :root {
+    color-scheme: dark;
+
+    /* Clean Anthropic-inspired dark plum & burgundy tokens */
+    --bg-canvas: #0b090f;
+    --bg-surface: #120f18;
+    --bg-elevated: #181420;
+    --bg-hover: #211b2b;
+    --bg-code: #0a080d;
+
+    --border-subtle: #251e31;
+    --border-strong: #372d48;
+    --border-focus: #a78bfa;
+
+    --text-primary: #efecf6;
+    --text-secondary: #b7afc6;
+    --text-muted: #7f7592;
+
+    --burgundy-fill: #881d38;
+    --burgundy-fill-hover: #9e2443;
+    --burgundy-border: #a82b4a;
+    --burgundy-tint: rgba(136, 29, 56, 0.14);
+    --burgundy-text: #f6bcc8;
+
+    --purple-tint: rgba(124, 58, 237, 0.13);
+    --purple-border: #4e3b73;
+    --purple-text: #c4b5fd;
+
+    --sev-critical-bg: #271018;
+    --sev-critical-border: #86253d;
+    --sev-critical-text: #fda4af;
+
+    --sev-high-bg: #24151c;
+    --sev-high-border: #763345;
+    --sev-high-text: #fdba74;
+
+    --sev-medium-bg: #1c162b;
+    --sev-medium-border: #4e3b76;
+    --sev-medium-text: #c4b5fd;
+
+    --sev-low-bg: #16141f;
+    --sev-low-border: #3a334c;
+    --sev-low-text: #cbd5e1;
+
+    --ok-bg: #10211b;
+    --ok-border: #255a48;
+    --ok-text: #6ee7b7;
+
+    --font-serif: 'Newsreader', 'Source Serif 4', Georgia, serif;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --radius-sm: 5px;
+    --radius-md: 0px;
+
+    --scrollbar-track: #0b090f;
+    --scrollbar-thumb: #392f4a;
+
+    accent-color: #a78bfa;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 9px;
+      height: 9px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 999px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :root {
+      --bg-canvas: Canvas;
+      --bg-surface: Canvas;
+      --bg-elevated: Canvas;
+      --border-subtle: CanvasText;
+      --border-strong: Highlight;
+      --text-primary: CanvasText;
+      --text-secondary: CanvasText;
+      --text-muted: GrayText;
+    }
+  }
+}

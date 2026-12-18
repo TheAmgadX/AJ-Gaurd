@@ -13,6 +13,10 @@ pub fn is_function_node(node: Node<'_>, language: Language) -> bool {
                 | "method_definition"
         ),
         Language::C => node.kind() == "function_definition",
+        Language::Go => matches!(
+            node.kind(),
+            "function_declaration" | "method_declaration" | "func_literal"
+        ),
     }
 }
 
@@ -36,7 +40,9 @@ pub fn extract_param_names(
 ) -> Vec<(String, usize)> {
     let mut out = Vec::new();
     let params_node = match language {
-        Language::Python | Language::JavaScript => scope.child_by_field_name("parameters"),
+        Language::Python | Language::JavaScript | Language::Go => {
+            scope.child_by_field_name("parameters")
+        }
         Language::C => scope
             .child_by_field_name("declarator")
             .and_then(|d| find_first_kind(d, "parameter_list")),
@@ -79,7 +85,20 @@ fn collect_identifiers(node: Node<'_>, source: &[u8], out: &mut Vec<(String, usi
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
         // Avoid pulling default-value expressions into parameter names.
-        if child.kind() == "type" || child.kind() == "type_identifier" {
+        if matches!(
+            child.kind(),
+            "type"
+                | "type_identifier"
+                | "qualified_type"
+                | "pointer_type"
+                | "slice_type"
+                | "array_type"
+                | "map_type"
+                | "channel_type"
+                | "interface_type"
+                | "struct_type"
+                | "function_type"
+        ) {
             continue;
         }
         collect_identifiers(child, source, out);

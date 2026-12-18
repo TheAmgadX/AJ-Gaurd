@@ -1,0 +1,75 @@
+- id: GO-PATH-001
+  name: Path Traversal via Tainted Filesystem Path
+  languages:
+    - go
+  severity: High
+  cwe_id: CWE-22
+  owasp_2025: A01:2025 - Broken Access Control
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#eq? @_pkg "os")
+      (#match? @_fn "^(Open|OpenFile|ReadFile|WriteFile|Create)$")) @vuln
+  taint_spec:
+    sources:
+      - chi.URLParam
+      - r.URL.Query
+      - r.FormValue
+      - r.PostFormValue
+      - r.PathValue
+      - os.Args
+    propagators:
+      - filepath.Join
+      - path.Join
+    sanitizers:
+      - filepath.Base
+      - path.Base
+    sink_arg_indices:
+      - 0
+    safe_if_constant: true
+  description: >
+    Passing tainted request paths into os.Open/ReadFile/WriteFile without
+    stripping directory traversal lets attackers read or overwrite host files.
+  remediation: |
+    Normalize with `filepath.Base()` and verify the resolved path stays inside your base root:
+    ```go
+    safe := filepath.Join("/var/data", filepath.Base(chi.URLParam(r, "file")))
+    ```
+
+- id: GO-PATH-002
+  name: Path Traversal via http.ServeFile
+  languages:
+    - go
+  severity: High
+  cwe_id: CWE-22
+  owasp_2025: A01:2025 - Broken Access Control
+  mode: taint
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#eq? @_pkg "http")
+      (#eq? @_fn "ServeFile")) @vuln
+  taint_spec:
+    sources:
+      - chi.URLParam
+      - r.URL.Query
+      - r.FormValue
+      - r.PostFormValue
+      - r.PathValue
+    propagators:
+      - filepath.Join
+    sanitizers:
+      - filepath.Base
+      - path.Base
+    sink_arg_indices:
+      - 2
+    safe_if_constant: true
+  description: >
+    Passing tainted paths to http.ServeFile(w, r, path) allows arbitrary file download.
+  remediation: |
+    Use `http.FileServer(http.Dir(safeRoot))` or `filepath.Base()` before serving.

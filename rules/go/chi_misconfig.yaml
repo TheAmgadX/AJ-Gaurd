@@ -1,0 +1,55 @@
+- id: GO-CHI-DEBUG-001
+  name: Chi Debug Profiler Exposed or Wildcard CORS Misconfiguration
+  languages:
+    - go
+  severity: Medium
+  cwe_id: CWE-489
+  owasp_2025: A02:2025 - Security Misconfiguration
+  mode: query_only
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#eq? @_pkg "middleware")
+      (#eq? @_fn "Profiler")) @vuln
+
+    (keyed_element
+      (literal_element
+        (identifier) @_key)
+      (literal_element
+        (composite_literal
+          (literal_value
+            (literal_element
+              (interpreted_string_literal) @_star))))
+      (#eq? @_key "AllowedOrigins")
+      (#eq? @_star "\"*\"")) @vuln
+  description: >
+    Mounting Chi's middleware.Profiler exposes Go pprof heap/goroutine dumps, and
+    wildcard AllowedOrigins allows arbitrary websites to make cross-origin requests.
+  remediation: |
+    Disable `middleware.Profiler` in production and allowlist explicit origins:
+    ```go
+    AllowedOrigins: []string{"https://app.example.com"}
+    ```
+
+- id: GO-INPUT-001
+  name: Unchecked Standard Input via fmt.Scan / Scanln
+  languages:
+    - go
+  severity: Low
+  cwe_id: CWE-20
+  owasp_2025: A06:2025 - Insecure Design
+  mode: query_only
+  tree_sitter_query: |
+    (call_expression
+      function: (selector_expression
+        operand: (identifier) @_pkg
+        field: (field_identifier) @_fn)
+      (#eq? @_pkg "fmt")
+      (#match? @_fn "^(Scan|Scanln|Scanf)$")) @vuln
+  description: >
+    Unbounded fmt.Scan/Scanln ignores whitespace/length validation and errors
+    when handling untrusted user input.
+  remediation: |
+    Use `bufio.Scanner` with `MaxScanTokenSize` or structured JSON decoding with validation.
